@@ -1,5 +1,6 @@
 package com.inkwell.controller;
 
+import com.inkwell.dto.LikeResponseDTO;
 import com.inkwell.dto.PostResponseDTO;
 import com.inkwell.entity.Post;
 import com.inkwell.service.AiService;
@@ -10,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -70,4 +72,12 @@ public class PostController {
        return aiService.summarizePost(existingPost.getContent());
 
     }
+
+    @PostMapping("/{id}/like")
+    public ResponseEntity<LikeResponseDTO> toggleLike(@PathVariable Long id){
+        return ResponseEntity.ok(postService.toggleLike(id)) ;
+
+    }
+
+
 }

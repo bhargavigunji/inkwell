@@ -1,20 +1,21 @@
 package com.inkwell.service;
 
+import com.inkwell.dto.LikeResponseDTO;
 import com.inkwell.dto.PostResponseDTO;
 import com.inkwell.entity.*;
 import com.inkwell.exception.ForbiddenException;
 import com.inkwell.exception.ResourceNotFoundException;
-import com.inkwell.repo.CategoryRepo;
-import com.inkwell.repo.PostRepo;
-import com.inkwell.repo.TagRepo;
-import com.inkwell.repo.UserRepo;
+import com.inkwell.repo.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import com.inkwell.util.CurrentUserProvider;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 
@@ -35,6 +36,9 @@ public class PostServiceImpl implements PostService {
 
     @Autowired
     CurrentUserProvider currentUserProvider;
+
+    @Autowired
+    PostLikeRepo postLikeRepo;
 
 
     @Override
@@ -110,9 +114,7 @@ public class PostServiceImpl implements PostService {
     }
 
 
-
-
-
+    @Transactional
     @Override
     public void deletePost(Long id) {
 
@@ -127,6 +129,8 @@ public class PostServiceImpl implements PostService {
         if(!isOwner && !isAdmin){
             throw new ForbiddenException("You can only delete your own posts");
         }
+
+        postLikeRepo.deleteByPost(existingPost);
         postRepo.delete(existingPost);
 
 
@@ -154,6 +158,46 @@ public class PostServiceImpl implements PostService {
 
     }
 
+    @Override
+    @Transactional
+    public LikeResponseDTO toggleLike(Long postId) {
+        Post existingPost = postRepo.findById(postId).orElseThrow(()-> new ResourceNotFoundException("Post not found"));
+
+        User currentUser = currentUserProvider.getCurrentUser();
+
+        Optional<PostLike> existingLike = postLikeRepo.findByPostAndUser(existingPost, currentUser);
+
+        int currentLikes = existingPost.getLikes()==null? 0:existingPost.getLikes();
+
+        boolean liked;
+
+
+        if(existingLike.isPresent()){
+            postLikeRepo.delete(existingLike.get());
+            existingPost.setLikes(Math.max(0, currentLikes-1));
+            liked = false;
+        }else{
+            PostLike newLike = new PostLike();
+            newLike.setPost(existingPost);
+            newLike.setUser(currentUser);
+            postLikeRepo.save(newLike);
+            existingPost.setLikes(currentLikes+1);
+            liked =true;
+        }
+        postRepo.save(existingPost);
+        return  new LikeResponseDTO(existingPost.getId(), liked, existingPost.getLikes());
+
+    }
+
+    @Transactional
+    @Override
+    public Page<PostResponseDTO> getLikedPosts(Pageable pageable) {
+
+        User existingUser = currentUserProvider.getCurrentUser();
+
+        return  postLikeRepo.findByUser(existingUser, pageable).map(postLike -> PostResponseDTO.fromPost(postLike.getPost()));
+
+    }
 
 
 }
