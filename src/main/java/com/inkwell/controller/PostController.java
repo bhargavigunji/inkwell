@@ -6,6 +6,7 @@ import com.inkwell.dto.PostResponseDTO;
 import com.inkwell.entity.Post;
 import com.inkwell.service.AiService;
 import com.inkwell.service.PostService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.data.domain.Page;
@@ -28,7 +29,7 @@ public class PostController {
     AiService aiService;
 
     @PostMapping()
-    public PostResponseDTO createPost(@RequestBody PostRequestDTO request){
+    public PostResponseDTO createPost(@Valid @RequestBody PostRequestDTO request){
         return postService.createPost(request);
     }
 
@@ -44,7 +45,7 @@ public class PostController {
     }
 
     @PutMapping("/{id}")
-    public PostResponseDTO updatePost(@PathVariable Long id, @RequestBody PostRequestDTO request){
+    public PostResponseDTO updatePost(@PathVariable Long id, @Valid @RequestBody PostRequestDTO request){
         return postService.updatePost(id, request);
     }
 
