@@ -1,6 +1,7 @@
 package com.inkwell.service;
 
 import com.inkwell.dto.LikeResponseDTO;
+import com.inkwell.dto.PostRequestDTO;
 import com.inkwell.dto.PostResponseDTO;
 import com.inkwell.entity.*;
 import com.inkwell.exception.ForbiddenException;
@@ -9,7 +10,7 @@ import com.inkwell.repo.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ResponseEntity;
+
 import org.springframework.stereotype.Service;
 import com.inkwell.util.CurrentUserProvider;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,29 +43,30 @@ public class PostServiceImpl implements PostService {
 
 
     @Override
-    public PostResponseDTO createPost(Post post) {
+    public PostResponseDTO createPost(PostRequestDTO request) {
 
         User author = currentUserProvider.getCurrentUser();
 
-        if(post.getAuthor()!=null && !author.getId().equals(post.getAuthor().getId())){
-            throw new ForbiddenException("You cannot create a post on behalf of another user");
-        }
 
+
+        Category category =categoryRepo.findById(request.getCategoryId()).orElseThrow(()-> new ResourceNotFoundException("Category not found"));
+
+        Post post = new Post();
+        post.setTitle(request.getTitle());
+        post.setContent(request.getContent());
+        post.setCoverImage(request.getCoverImage());
         post.setAuthor(author);
-
-        Category category =categoryRepo.findById(post.getCategory().getId()).orElseThrow(()-> new ResourceNotFoundException("Category not found"));
+        post.setLikes(0);
         post.setCategory(category);
 
-        List<Tag> tags = post.getTags().stream()
-                .map(tag -> tagRepo.findById(tag.getId())
-                        .orElseThrow(()-> new ResourceNotFoundException("Tag not found"))).collect(Collectors.toList());
+
+        List<Long> tagIds = request.getTagIds()==null? List.of() : request.getTagIds();
+        List<Tag> tags = tagIds.stream()
+                .map(tagId -> tagRepo.findById(tagId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Tag not found")))
+                .collect(Collectors.toList());
 
         post.setTags(tags);
-
-        if(post.getLikes()==null){
-            post.setLikes(0);
-        }
-
 
 
        Post saved = postRepo.save(post);
@@ -84,22 +86,23 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public PostResponseDTO updatePost(Long id, Post post) {
+    public PostResponseDTO updatePost(Long id, PostRequestDTO request) {
         Post existingPost =postRepo.findById(id).orElseThrow(()-> new ResourceNotFoundException("Post not found"));
         if(!existingPost.getAuthor().getId().equals(currentUserProvider.getCurrentUser().getId())){
             throw new ForbiddenException("You can only edit your own posts");
         }
-        existingPost.setTitle(post.getTitle());
-        existingPost.setContent(post.getContent());
-        existingPost.setCoverImage(post.getCoverImage());
+        existingPost.setTitle(request.getTitle());
+        existingPost.setContent(request.getContent());
+        existingPost.setCoverImage(request.getCoverImage());
 
 
-            Category category = categoryRepo.findById(post.getCategory().getId())
+            Category category = categoryRepo.findById(request.getCategoryId())
                     .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
             existingPost.setCategory(category);
 
-            List<Tag> tags = post.getTags().stream()
-                    .map(tag->tagRepo.findById(tag.getId())
+            List<Long> tagIds = request.getTagIds()== null? List.of() : request.getTagIds();
+            List<Tag> tags = tagIds.stream()
+                    .map(tag->tagRepo.findById(tag)
                             .orElseThrow(()-> new ResourceNotFoundException("Tag not found"))).collect(Collectors.toList());
 
             existingPost.setTags(tags);

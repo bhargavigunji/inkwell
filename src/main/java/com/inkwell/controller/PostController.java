@@ -1,6 +1,7 @@
 package com.inkwell.controller;
 
 import com.inkwell.dto.LikeResponseDTO;
+import com.inkwell.dto.PostRequestDTO;
 import com.inkwell.dto.PostResponseDTO;
 import com.inkwell.entity.Post;
 import com.inkwell.service.AiService;
@@ -27,8 +28,8 @@ public class PostController {
     AiService aiService;
 
     @PostMapping()
-    public PostResponseDTO createPost(@RequestBody Post post){
-        return postService.createPost(post);
+    public PostResponseDTO createPost(@RequestBody PostRequestDTO request){
+        return postService.createPost(request);
     }
 
     @GetMapping()
@@ -43,8 +44,8 @@ public class PostController {
     }
 
     @PutMapping("/{id}")
-    public PostResponseDTO updatePost(@PathVariable Long id, @RequestBody Post post){
-        return postService.updatePost(id, post);
+    public PostResponseDTO updatePost(@PathVariable Long id, @RequestBody PostRequestDTO request){
+        return postService.updatePost(id, request);
     }
 
     @DeleteMapping("/{id}")
