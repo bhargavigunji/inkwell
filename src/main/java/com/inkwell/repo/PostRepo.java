@@ -12,4 +12,6 @@ import java.util.List;
 public interface PostRepo extends JpaRepository<Post, Long> {
     Page<Post> findByAuthor(User author, Pageable pageable);
     Page<Post> findByCategory(Category category, Pageable pageable);
+    List<Post>findByAuthor(User author);
+    List<Post>findAllByAuthor(User author);
 }

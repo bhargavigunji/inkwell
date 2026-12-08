@@ -2,16 +2,22 @@ package com.inkwell.service;
 
 
 import com.inkwell.dto.UserResponseDTO;
+import com.inkwell.entity.Post;
+import com.inkwell.entity.PostLike;
 import com.inkwell.entity.Role;
 import com.inkwell.entity.User;
 import com.inkwell.exception.ForbiddenException;
 import com.inkwell.exception.ResourceNotFoundException;
+import com.inkwell.repo.CommentRepo;
+import com.inkwell.repo.PostLikeRepo;
+import com.inkwell.repo.PostRepo;
 import com.inkwell.repo.UserRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.inkwell.util.CurrentUserProvider;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,6 +32,15 @@ public class UserServiceImpl implements UserService{
 
     @Autowired
     CurrentUserProvider currentUserProvider;
+
+    @Autowired
+    PostLikeRepo postLikeRepo;
+
+    @Autowired
+    PostRepo postRepo;
+
+    @Autowired
+    CommentRepo commentRepo;
 
     @Override
     public User registerUser(User user) {
@@ -81,6 +96,7 @@ public class UserServiceImpl implements UserService{
         return UserResponseDTO.fromUser(savedUser);
     }
 
+    @Transactional
     @Override
     public void deleteUser(Long id) {
 
@@ -90,6 +106,30 @@ public class UserServiceImpl implements UserService{
             throw new ForbiddenException("Admin cannot be deleted");
         }
 
+        // 1. Likes this user gave: fix counters, then delete the rows
+        List<PostLike> likes = postLikeRepo.findAllByUser(existingUser);
+        for(PostLike like:likes){
+            Post likedPost = like.getPost();
+            int current = likedPost.getLikes()==null ? 0: likedPost.getLikes();
+            likedPost.setLikes(Math.max(0,current-1));
+            postRepo.save(likedPost);
+        }
+
+        postLikeRepo.deleteByUser(existingUser);
+
+        // 2. Comments this user wrote (on any post)
+        commentRepo.deleteByAuthor(existingUser);
+
+        // 3. Posts this user wrote: remove their likes first, then the post
+        //    (the post's comments are removed by the cascade you added earlier)
+        List<Post> posts = postRepo.findAllByAuthor(existingUser);
+        for(Post post:posts){
+            postLikeRepo.deleteByPost(post);
+            postRepo.delete(post);
+        }
+
+
+        //4 Finally deleting user
         userRepo.delete(existingUser);
 
     }
@@ -97,4 +137,6 @@ public class UserServiceImpl implements UserService{
     public User getUserByEmail(String email){
         return userRepo.findByEmail(email).orElseThrow(()-> new ResourceNotFoundException("User not found"));
     }
+
+
 }
