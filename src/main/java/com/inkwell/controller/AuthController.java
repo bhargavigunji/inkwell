@@ -7,6 +7,7 @@ import com.inkwell.dto.LoginRequest;
 import com.inkwell.dto.RegisterRequest;
 import com.inkwell.entity.User;
 import com.inkwell.service.UserService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.CachingUserDetailsService;
@@ -38,12 +39,8 @@ public class AuthController {
     CustomUserDetailsService userDetailsService;
 
 
-
-
-
-
     @PostMapping("/register")
-    public AuthResponse register(@RequestBody RegisterRequest request){
+    public AuthResponse register(@Valid @RequestBody RegisterRequest request){
         User user= new User();
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
@@ -57,14 +54,12 @@ public class AuthController {
 
 
     @PostMapping("/login")
-    public AuthResponse login(@RequestBody LoginRequest request){
+    public AuthResponse login(@Valid @RequestBody LoginRequest request){
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(), request.getPassword()
                 )
         );
-
-        UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
 
         String token = jwtUtil.generateToken(request.getEmail());
 
